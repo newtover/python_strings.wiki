@@ -28,4 +28,48 @@
 
 Потом необходимость возникла, в 80-х придумали Юникод, но массовой потребности в нем до конца девяностых особо не было, а некоторые из ныне популярных языков зародились чуть раньше этого момента и вошли в двухтысячные с типом данных, которым выражают и байты, и символы, а еще дополнительным типом, который как-то выражает идею символьного типа и повторяет интерфейс однобайтовой строки.
 
-В случае питона таким типом стал unicode, описанный в PEP 100 и появившийся в версии 2.0.
+В случае питона таким типом стал unicode, описанный в PEP 100 и появившийся в версии 2.0. Со второго питона мы и начнем.
+
+Ниже мы видим типичное приглашение питона на убунте. Питон тут правда не из пакетов убунты, а из миникоды:
+
+```
+Python 2.7.14 |Anaconda, Inc.| (default, Nov  8 2017, 22:44:41)
+[GCC 7.2.0] on linux2
+Type "help", "copyright", "credits" or "license" for more information.
+>>> s1 = 'жаба'
+>>> s2 = u'жаба'
+>>> s1
+'\xd0\xb6\xd0\xb0\xd0\xb1\xd0\xb0!1'
+>>> s2
+u'\u0436\u0430\u0431\u0430!1'
+>>>
+```
+Что мы можем сказать про содержимое переменных s1 и s2? Мы видим, что в переменной s1 лежат какие-то байты. В общем случае мы не можем ничего сказать о том, что именно они обозначают. В переменной же s2 у нас лежит какой-то текст из четырех значков, причем мы даже можем получить представление о том, что они обозначают:
+```
+>>> import unicodedata as ud
+>>> for ch in s2: print 'U+{:04o} {} {}'.format(ord(ch), ud.category(ch), ud.name(ch))
+...
+U+2066 Ll CYRILLIC SMALL LETTER ZHE
+U+2060 Ll CYRILLIC SMALL LETTER A
+U+2061 Ll CYRILLIC SMALL LETTER BE
+U+2060 Ll CYRILLIC SMALL LETTER A
+U+0041 Po EXCLAMATION MARK
+U+0061 Nd DIGIT ONE 
+```
+
+В общем случае числовое значение ячеек не задает осмысленного отношения порядка:
+```
+>>> s3 = u'аеёя'
+>>> for ch in s3: print '{: 4n} {}'.format(ord(ch), ud.name(ch))
+...
+ 1072 CYRILLIC SMALL LETTER A
+ 1077 CYRILLIC SMALL LETTER IE
+ 1105 CYRILLIC SMALL LETTER IO
+ 1103 CYRILLIC SMALL LETTER YA
+>>> for ch in s3: print '{: 4n} {}'.format(ord(ch.upper()), ud.name(ch.upper()))
+...
+ 1040 CYRILLIC CAPITAL LETTER A
+ 1045 CYRILLIC CAPITAL LETTER IE
+ 1025 CYRILLIC CAPITAL LETTER IO
+ 1071 CYRILLIC CAPITAL LETTER YA
+```
