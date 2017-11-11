@@ -63,18 +63,63 @@ u'abc'
 >>> u'abc'.encode('cp1251')  # encode text into bytes with an encoding
 'abc'
 ```
+---
 
-
-
-Важно в данном случае обратить внимание, что длина строк отличается:
+Вернемся к нашим переменным s1 и s2 и обратим внимание, что, во-первых, питон как-то справился с тем, чтобы байты внутри литерала unicode декодировать в нужный нам текст, а во-вторых, длина строк отличается.
 ```
 >>> len(s1)
 10
 >>> len(s2)
 6
 ```
-Почему так? Потому что, видимо, наш питон как-то знает, что из стандартного ввода к нам приходят символы в 
-
+Почему так? Потому что, видимо, наш питон как-то знает, что из стандартного ввода к нам приходят символы в многобайтовой кодировке. Проверим:
+```
+>>> import sys
+>>> print sys.stdin.encoding
+UTF-8
+>>> s1.decode(sys.stdin.encoding) == s2
+True
+>>> s2.encode(sys.stdin.encoding) == s1
+True
+```
+Заподозрим, что он это как-то знает из настроек локали и попробуем его обмануть:
+```
+(py27) vagrant@vagrant:~$ sudo locale-gen ru_RU.KOI8-R
+Generating locales (this might take a while)...
+  ru_RU.KOI8-R... done
+Generation complete.
+(py27) vagrant@vagrant:~$ LC_CTYPE=ru_RU.KOI8-R python
+Python 2.7.14 |Anaconda, Inc.| (default, Nov  8 2017, 22:44:41)
+[GCC 7.2.0] on linux2
+Type "help", "copyright", "credits" or "license" for more information.
+>>> import sys; sys.stdin.encoding
+'KOI8-R'
+>>> 'жаба'
+'\xd0\xb6\xd0\xb0\xd1\x8e\xd0\xb1\xd0\xb0\xd1'
+>>> u'жаба'
+u'\u043f\u2564\u043f\u255f\u043f\u2560\u043f\u255f'
+>>> s2 = _; import unicodedata as ud
+>>> for ch in s2[:4]: print 'U+{:04o} {} {}'.format(ord(ch), ud.category(ch), ud.name(ch))
+...
+U+2077 Ll CYRILLIC SMALL LETTER PE
+U+22544 So BOX DRAWINGS DOWN SINGLE AND HORIZONTAL DOUBLE
+U+2077 Ll CYRILLIC SMALL LETTER PE
+U+22537 So BOX DRAWINGS VERTICAL DOUBLE AND RIGHT SINGLE
+```
+Обманули успешно: питон не справился с тем, чтобы правильно декодировать литерал юникода и там лежит какой-то мусор. Всё это потому, что есть еще кодировка терминала, который всё еще в кодировке utf-8 и по своему интерепретирует последовательности байтов при вводе и выводе. Честно сказать, я не знаю, можно ли как-то программно узнать текущую кодировку термилала в линуксе, но если у нас стоят x11-utils, то мы можем эмулировать терминал в другой кодировке при помощи команды luit:
+```
+(py27) vagrant@vagrant:~$ LC_CTYPE=ru_RU.KOI8-R luit python
+Python 2.7.14 |Anaconda, Inc.| (default, Nov  8 2017, 22:44:41)
+[GCC 7.2.0] on linux2
+Type "help", "copyright", "credits" or "license" for more information.
+>>> import sys; sys.stdin.encoding
+'KOI8-R'
+>>> 'жаба'
+'\xd6\xc1\xc2\xc1'
+>>> u'жаба'
+u'\u0436\u0430\u0431\u0430'
+```
+Как видим, литерал unicode снова содержит то, что нам надо, зато литерал байтовой строки теперь длиной в четыре байта.
 ---
 
 В общем случае числовое значение ячеек не задает осмысленного отношения порядка:
