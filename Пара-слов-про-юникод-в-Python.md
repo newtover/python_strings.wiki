@@ -244,6 +244,92 @@ assert len(s1) == 8
 ---
 ## Откуда берется UnicodeEncodeError
 
+Ошибка UnicodeEncodeError встречается реже. Основная её причина, как и в случае декодирования, - приведение типа unicode к типу str без указания кодировки:
+```
+>>> str(u'жаба')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeEncodeError: 'ascii' codec can't encode characters in position 0-3: ordinal not in range(128)
+>>>
+>>> u'жаба'.encode()
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeEncodeError: 'ascii' codec can't encode characters in position 0-3: ordinal not in range(128)
+```
+Относительно свежее с точки зрения второго питона место, где может встречаться приведение к типу str - это строки форматирования:
+```
+>>> print '%s-%s' % (u'жа', u'ба')       # интерполяция всё стерпит
+жа-ба
+>>> print u'{}-{}'.format(u'жа', u'ба')  # аргументы приводятся к unicode
+жа-ба
+>>> print '{}-{}'.format(u'жа', u'ба')   # аргументы приводятся к str
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeEncodeError: 'ascii' codec can't encode characters in position 0-1: ordinal not in range(128)
+```
+Другая распространённая причина - это кодирование при записи в файл. Если в print мы передаем объект типа unicode, то интерпретатору нужно знать, какой кодировкой кодировать запись:
+```
+>>> with open('test2.txt', 'w') as f1:
+...   print >> f1, u'жаба'
+...
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+UnicodeEncodeError: 'ascii' codec can't encode characters in position 0-3: ordinal not in range(128)
+```
+Для решения этой проблемы опять же рекомендуется использовать модуль codecs:
+```
+>>> import codecs
+>>> with codecs.open('test2.txt', 'w', encoding='utf-8') as f1:
+...   print >> f1, u'жаба'
+...
+>>>
+```
+Более тонкий случай предыдущей проблемы - это кодирование стандартного вывода. Дело в том, что при печати командой print без указания файла мы можем не указывать кодировку. 
+```
+>>> import sys
+>>> sys.stdout.encoding
+'UTF-8'
+>>> print u'жаба'
+жаба
+```
+Эта кодировка берется из поля encoding стандартного вывода, которая, как и в случае стандартного ввода, в юникс-подобных системах попадает туда из локали. Но тут имеет смысл озвучить, что значение кодировки в эти поля может и не передаваться.
+Посмотрим на примеры и поймем, почему так:
+```
+(py27) vagrant@vagrant:~$ python -c 'import sys; print (sys.stdin.encoding, sys.stdout.encoding)'
+('UTF-8', 'UTF-8')
+(py27) vagrant@vagrant:~$ echo test | python -c 'import sys; print (sys.stdin.encoding, sys.stdout.encoding)'
+(None, 'UTF-8')
+(py27) vagrant@vagrant:~$ python -c 'import sys; print (sys.stdin.encoding, sys.stdout.encoding)' | cat
+('UTF-8', None)
+(py27) vagrant@vagrant:~$ echo test | python -c 'import sys; print (sys.stdin.encoding, sys.stdout.encoding)' | cat
+(None, None)
+```
+То есть значения этих полей определены, если ввод и вывод идут в консоль. Если же ввод или вывод мы перенаправляем, то питон не пытается делать никаких предположений о требуемой кодировке и сообщает нам об этом:
+```
+(py27) vagrant@vagrant:~$ python -c 'print u"\N{CYRILLIC SMALL LETTER ZHE}"' | cat
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+UnicodeEncodeError: 'ascii' codec can't encode character u'\u0436' in position 0: ordinal not in range(128)
+```
+Тем не менее, у нас есть способ подсказать питону нужную кодировку:
+```
+(py27) vagrant@vagrant:~$ echo test | PYTHONIOENCODING=utf-8 python -c 'import sys; print sys.stdin.encoding'
+utf-8
+(py27) vagrant@vagrant:~$ PYTHONIOENCODING=utf-8 python -c 'import sys; print sys.stdout.encoding' | cat
+utf-8
+```
+---
+## Откуда берется ascii?
+
+Самое время немного отдохнуть и поинтересоваться, откуда берется вот это ascii и можно ли его чем-то заменить?
+```
+>>> import sys
+>>> sys.getdefaultencoding()
+'ascii'
+>>> getattr(sys, 'setdefaultencoding', 'no luck')
+'no luck'
+```
+Кажется, что функции такой нет, но она есть, правда воспользоваться ей можно только во время выполнения модуля site. Кроме того, можно, но не нужно, потому что, во-первых, с достаточной вероятностью это может поломать какие-то сторонние пакеты, которыми мы пользуемся, а, во-вторых, нет никаких гарантий, что на вход в нашу программу идут данные в кодировке utf-8, хотя часто это было бы удобно.
 
 ---
 
