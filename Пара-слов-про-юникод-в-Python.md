@@ -61,15 +61,15 @@ U+0061 Nd DIGIT ONE
 
 Конкретный способ представить последовательность символов байтами называют кодировкой. По-английски это будет encoding, char set или char page. То есть, для того, чтобы получить из текста байты, мы кодируем текст какой-то кодировкой, а чтобы получить текст из байтов, байты нам нужно декодировать какой-то кодировкой.
 ```
->>> 'abc'.decode('cp1251')   # decode text from bytes
-u'abc'
 >>> u'abc'.encode('utf-8')  # encode text into bytes with an encoding
 'abc'
+>>> 'abc'.decode('cp1251')   # decode text from bytes
+u'abc'
 ```
-Символы ascii при этом, чаще всего остаются на своих местах, за несколькими исключениями:
+Символы ascii при этом, чаще всего остаются на своих местах и в str, и в unicode, но могут и не остаться:
 ```
->>> s = r'C:\Users\newtover\test.txt~'
->>> max(ord(ch) for ch in s)  # check whether all are <= 127
+>>> s = r'C:\Users\newtover\test.txt~'  # string of bytes
+>>> max(ord(ch) for ch in s)            # check whether all are ascii, i.e. <= 127
 126
 >>> print s.decode('shift_jisx0213').encode('utf-8')
 C:¥Users¥newtover¥test.txt‾
