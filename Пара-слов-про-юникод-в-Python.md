@@ -156,7 +156,88 @@ u'\u0436\u0430\u0431\u0430'
 ```
 То есть пока мы ищем букву как последовательность байт в другой последовательности байт всё работает ожидаемо, а когда мы помещаем букву как последовательность байт во множество, эта последовательность распадается на отдельные байты, один из которых входит почти во все кириллические символы. 
  
+---
 
+Следующее, о чём я хочу поговорить, - это откуда берётся UnicodeDecodeError. Если коротко, то берутся они от попытки привести байтовую строку к типу unicode без указания кодировки:
+```
+>>> unicode('жаба')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 0: ordinal not in range(128)
+>>> 'жаба'.decode()
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 0: ordinal not in range(128)
+```
+То есть в данном случае мы не указываем никакую кодировку или же передаем вместо кодировки None. В этом случае, как мы видим, питон пытается декодировать байты кодировкой ascii и, встретив значение выше 127 - ругается. Кто и зачем это делает? Делает это чаще всего автоматическое приведение типов:
+```
+>>> u'Mickey' + ' Mouse'
+u'Mickey Mouse'
+>>> u'Mickey Mouse' + ' - мышь'
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 3: ordinal not in range(128)
+```
+Причем такое приведение случается не только в случае конкатенации, а во всех строковых функциях, когда мы смешиваем типы str и unicode:
+```
+>>> u'жаба'.index('ж')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 0: ordinal not in range(128)
+>>> 'жаба'.index(u'ж')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 0: ordinal not in range(128)
+>>> 'жаба'.split(u'')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+UnicodeDecodeError: 'ascii' codec can't decode byte 0xd0 in position 0: ordinal not in range(128)
+```
+Из этого следует простое правило: как только вы получили откуда-то снаружи строку байт и собираетесь с ней поработать как с текстом - убедитесь, что вы привели её к типу unicode самостоятельно. Тут правда сразу возникает опасение, что что-то может пойти не так, если мы читаем откуда-то ввод чанками и граница чанков прошла посередине многобайтового символа:
+```
+>>> s1 = 'жаба'
+>>> s1
+'\xd0\xb6\xd0\xb0\xd0\xb1\xd0\xb0'
+>>> s1[:3]
+'\xd0\xb6\xd0'
+>>> s1[:3].decode('utf-8')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+  File "/home/vagrant/miniconda3/envs/py27/lib/python2.7/encodings/utf_8.py", line 16, in decode
+    return codecs.utf_8_decode(input, errors, True)
+UnicodeDecodeError: 'utf8' codec can't decode byte 0xd0 in position 2: unexpected end of data
+```
+Избежать этого можно несколькими способами, но основной - это модуль codecs:
+```
+>>> import codecs
+>>> with codecs.open('test.txt', encoding='utf-8') as f1:
+...   for line in f1:
+...     print repr(line), line,
+...
+u'\u0436\u0430\u0431\u0430\n' жаба
+u'\u0446\u0430\u043f\n' цап
+```
+И это рекомендуемый способ чтения текстовых файлов, где могут встретиться символы, отличные от ascii. Для чтения открытого файла, например, stdin, можно использовать codecs.EncodedFile или codecs.iterdecode. 
+
+---
+
+Другой распространенный способ увидеть ошибку декодирования (правда в виде SyntaxError) - это забыть указать кодировку файла с программой на питоне, если в тексте программы есть символы за границами ascii.
+```
+(py27) vagrant@vagrant:~$ echo print u"жаба" | python
+  File "<stdin>", line 1
+SyntaxError: Non-ASCII character '\xd0' in file <stdin> on line 1, but no encoding declared; see http://python.org/dev/peps/pep-0263/ for details
+(py27) vagrant@vagrant:~$
+(py27) vagrant@vagrant:~$ echo $'#coding: utf-8\nprint u"жаба"' | python
+жаба
+```
+Кодировка указывается в формате комментария в первой строке программы (или во второй, если есть shebang):
+```
+#coding: utf-8
+s1 = 'жаба'
+s2 = u'жаба'
+assert len(s1) == 8
+```
+Как и в случае стандартного ввода, длина литералов байтовых строк зависит от кодировки, в которой у нас пишется файл.
 
 ---
 
